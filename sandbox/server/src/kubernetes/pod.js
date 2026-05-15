@@ -2,27 +2,74 @@ import { k8sCoreV1Api } from "./config.js";
 
 export async function createPod(sandboxId) {
     const podManifest = {
-        metadata:{
+        metadata: {
             name: `sandbox-pod-${sandboxId}`,
-            labels:{
+            labels: {
                 app: 'sandbox',
                 sandboxId: sandboxId
             }
         },
         spec: {
-            containers: [{
-                image: 'template',
-                imagePullPolicy: 'IfNotPresent',
-                name: 'sandbox-container',
-                ports: [{
-                    containerPort: 5173,
-                    name: 'http'
-                }],
-                resources:{
-                    limits:{cpu: '500m', memory: '512Mi'},
-                    requests:{cpu: '250m', memory: '256Mi'}
+            volumes: [
+                {
+                    name: 'workspace-volume',
+                    emptyDir: {}
                 }
-            }]
+            ],
+            initContainers: [
+                {
+                    name: 'init-container',
+                    image: 'template',
+                    imagePullPolicy: 'IfNotPresent',
+                    command: ['sh', '-c', 'cp -r /workspace/. /seed/'],
+                    volumeMounts: [
+                        {
+                            name: 'workspace-volume',
+                            mountPath: '/seed'
+                        }
+                    ]
+                }
+            ],
+            containers: [
+                {
+                    image: 'template',
+                    imagePullPolicy: 'IfNotPresent',
+                    name: 'sandbox-container',
+                    ports: [{
+                        containerPort: 5173,
+                        name: 'http'
+                    }],
+                    resources: {
+                        limits: { cpu: '500m', memory: '512Mi' },
+                        requests: { cpu: '250m', memory: '256Mi' }
+                    },
+                    volumeMounts: [
+                        {
+                            name: 'workspace-volume',
+                            mountPath: '/workspace'
+                        }
+                    ]
+                },
+                {
+                    image: 'agent',
+                    imagePullPolicy: 'IfNotPresent',
+                    name: 'agent-container',
+                    ports: [{
+                        containerPort: 3000,
+                        name: 'http'
+                    }],
+                    resources: {
+                        limits: { cpu: '500m', memory: '512Mi' },
+                        requests: { cpu: '250m', memory: '256Mi' }
+                    },
+                    volumeMounts: [
+                        {
+                            name: 'workspace-volume',
+                            mountPath: '/workspace'
+                        }
+                    ]
+                }
+            ]
         }
     }
 
